@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+//datasource mysql {
+//  provider = "mysql"
+//  url      = env("MYSQL_DATABASE_URL")
+// }
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  phone       String?
+  password    String
+  department  Department
+  isActive    Boolean  @default(true)
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  leadsNeededCount Int @default(0)
+  
+  // Relations
+  assignedLeads Lead[]   @relation("AssignedTo")
+  uploadedLeads Lead[]   @relation("UploadedBy")
+  activities    Activity[]
+  
+  @@map("users")
+}
+
+model Batch {
+  id          String   @id @default(cuid())
+  name        String
+  batchPrice  Float
+  bookPrice   Float
+  startDate   DateTime?
+  status      BatchStatus @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  leads       Lead[]
+  
+  @@map("batches")
+}
+
+model Lead {
+  id            String     @id @default(cuid())
+  name          String
+  phone         String
+  source        String
+  status        LeadStatus @default(FRESH)
+  comments      String?
+  uploadDate    DateTime   @default(now())
+  assignedAt    DateTime?
+  closedAt      DateTime?
+  
+  // New fields
+  twelfthPCMMarks     String?   // PCM percentage marks
+  twelfthEnglishMarks String?   // English percentage marks  
+  twelfthYear         Int?      // 12th completion year
+  addedToGroup     Boolean?   // OPS: Added to group
+  registeredOnApp  Boolean?   // OPS: Registered on app
+  books            Boolean?   // Books purchased
+  discount         Boolean?   @default(false) // Add discount field
+  followUp         DateTime? // Follow up date
+  leadType        LeadType   @default(COLD) // <-- Add this line
+  
+  // Relations
+  batchId       String?
+  batch         Batch?     @relation(fields: [batchId], references: [id])
+  assignedToId  String?
+  assignedTo    User?      @relation("AssignedTo", fields: [assignedToId], references: [id])
+  uploadedById  String?
+  uploadedBy    User?      @relation("UploadedBy", fields: [uploadedById], references: [id])
+  
+  // Proof and verification
+  proofs        Proof[]
+  accountStatus AccountStatus @default(PENDING)
+  opsStatus     OpsStatus     @default(PENDING)
+  isFake        Boolean       @default(false)
+  fakeReason    String?
+  hasDiscount   Boolean       @default(false)
+  
+  // Activity tracking
+  activities    Activity[]
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@map("leads")
+}
+
+model Proof {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fileName    String
+  filePath    String
+  fileType    String
+  proofType   ProofType
+  uploadedAt  DateTime  @default(now())
+  
+  @@map("proofs")
+}
+
+model Activity {
+  id          String       @id @default(cuid())
+  type        ActivityType
+  description String
+  leadId      String?
+  lead        Lead?        @relation(fields: [leadId], references: [id])
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  createdAt   DateTime     @default(now())
+  
+  @@map("activities")
+}
+
+enum Department {
+  SALES
+  ADMIN
+  OPS
+  ACCOUNTS
+}
+
+enum BatchStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum LeadStatus {
+  FRESH
+  CONTACTED
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK
+  DNP
+  CTC
+  SUCCESS
+  FAKE
+}
+
+enum AccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum OpsStatus {
+  PENDING
+  ADDED
+  REJECTED
+}
+
+enum ProofType {
+  SCREENSHOT
+  DISCOUNT_PROOF
+  ADDITIONAL
+}
+
+enum ActivityType {
+  LEAD_CREATED
+  LEAD_ASSIGNED
+  STATUS_CHANGED
+  PROOF_UPLOADED
+  MARKED_FAKE
+  BATCH_CREATED
+  USER_CREATED
+}
+
+enum LeadType {
+  COLD
+  POTENTIAL
+  HOT
+  CONFIRMED
+}
